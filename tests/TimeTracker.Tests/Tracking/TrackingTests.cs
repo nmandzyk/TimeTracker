@@ -1,6 +1,8 @@
-using TimeTracker.Core;
+using TimeTracker.Core.Reports;
+using TimeTracker.Core.Tracking;
+using TimeTracker.Tests.Fakes;
 
-namespace TimeTracker.Tests;
+namespace TimeTracker.Tests.Tracking;
 
 public class TrackingTests
 {
@@ -52,13 +54,6 @@ public class TrackingTests
         Assert.Equal(new DateTime(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc), entry!.StartUtc);
         Assert.Equal(TimeSpan.FromMinutes(45), entry.EndUtc - entry.StartUtc);
         Directory.Delete(dir, true);
-    }
-
-    private sealed class FakeTime(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public void Advance(TimeSpan by) => _now += by;
-        public override DateTimeOffset GetUtcNow() => _now;
     }
 
     [Fact]

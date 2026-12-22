@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace TimeTracker.Core;
+namespace TimeTracker.Core.Reports;
 
 public sealed class JsonReportStore : IReportStore
 {
@@ -34,7 +34,15 @@ public sealed class JsonReportStore : IReportStore
             if (!data.TryGetValue(key, out var list))
                 data[key] = list = new List<TimeEntry>();
             list.Add(entry);
-            Save(data);
+            try
+            {
+                Save(data);
+            }
+            catch
+            {
+                list.Remove(entry);
+                throw;
+            }
         }
         finally
         {

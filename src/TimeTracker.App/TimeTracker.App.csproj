@@ -14,6 +14,7 @@
     <PackageReference Include="Avalonia" Version="11.3.23" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
     <ProjectReference Include="..\TimeTracker.Core\TimeTracker.Core.csproj" />
     <ProjectReference Include="..\TimeTracker.Api\TimeTracker.Api.csproj" />
   </ItemGroup>

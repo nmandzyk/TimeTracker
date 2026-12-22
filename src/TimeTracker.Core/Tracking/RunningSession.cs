@@ -1,6 +1,4 @@
-namespace TimeTracker.Core;
-
-public record TimeEntry(Guid Id, DateTime StartUtc, DateTime EndUtc, string Description);
+namespace TimeTracker.Core.Tracking;
 
 public record RunningSession(
     DateTime StartUtc,

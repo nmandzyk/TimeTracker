@@ -1,12 +1,14 @@
 using System.Text.Json;
+using TimeTracker.Core.Reports;
 
-namespace TimeTracker.Core;
+namespace TimeTracker.Core.Tracking;
 
 public sealed class TrackingService
 {
     private readonly IReportStore _store;
     private readonly TimeProvider _time;
     private readonly string? _statePath;
+    private readonly SemaphoreSlim _closing = new(1, 1);
 
     public TrackingService(IReportStore store, string? statePath = null, TimeProvider? time = null)
     {
@@ -22,28 +24,76 @@ public sealed class TrackingService
 
     public bool IsRunning => Current is not null;
 
+    // Description of the session closed for inactivity, to be continued when input returns.
+    public string? IdleDescription { get; private set; }
+
+    public bool IsIdle => IdleDescription is not null;
+
     public void Start(string description)
     {
         if (IsRunning) return;
         var text = string.IsNullOrWhiteSpace(description) ? "(no description)" : description.Trim();
         Current = new RunningSession(_time.GetUtcNow().UtcDateTime, text);
+        IdleDescription = null;
         SaveState();
         StateChanged?.Invoke();
     }
 
     public async Task<TimeEntry?> StopAsync()
     {
-        var session = Current;
-        if (session is null) return null;
+        await _closing.WaitAsync();
+        try
+        {
+            var session = Current;
+            if (session is null)
+            {
+                if (!IsIdle) return null;
+                IdleDescription = null;
+                StateChanged?.Invoke();
+                return null;
+            }
 
-        var active = session.ActiveElapsed(_time.GetUtcNow().UtcDateTime);
-        if (active < TimeSpan.FromSeconds(1)) active = TimeSpan.FromSeconds(1);
-        var entry = await _store.AddAsync(session.StartUtc, session.StartUtc + active, session.Description);
+            var active = session.ActiveElapsed(_time.GetUtcNow().UtcDateTime);
+            if (active < TimeSpan.FromSeconds(1)) active = TimeSpan.FromSeconds(1);
+            var entry = await _store.AddAsync(session.StartUtc, session.StartUtc + active, session.Description);
 
-        Current = null;
-        SaveState();
-        StateChanged?.Invoke();
-        return entry;
+            Current = null;
+            SaveState();
+            StateChanged?.Invoke();
+            return entry;
+        }
+        finally
+        {
+            _closing.Release();
+        }
+    }
+
+    // Closes the session as of the last input. Sessions without active time are dropped.
+    public async Task SuspendForIdleAsync(DateTime lastActivityUtc)
+    {
+        await _closing.WaitAsync();
+        try
+        {
+            if (Current is not { IsPaused: false } session) return;
+
+            var active = session.ActiveElapsed(lastActivityUtc);
+            if (active >= TimeSpan.FromSeconds(1))
+                await _store.AddAsync(session.StartUtc, session.StartUtc + active, session.Description);
+
+            Current = null;
+            IdleDescription = session.Description;
+            SaveState();
+            StateChanged?.Invoke();
+        }
+        finally
+        {
+            _closing.Release();
+        }
+    }
+
+    public void ResumeFromIdle()
+    {
+        if (IdleDescription is { } description) Start(description);
     }
 
     public void Pause()

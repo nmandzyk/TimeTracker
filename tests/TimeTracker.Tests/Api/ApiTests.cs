@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using TimeTracker.Api;
-using TimeTracker.Core;
+using TimeTracker.Core.Reports;
 
-namespace TimeTracker.Tests;
+namespace TimeTracker.Tests.Api;
 
 public class ApiTests : IAsyncLifetime
 {

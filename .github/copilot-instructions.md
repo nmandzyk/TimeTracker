@@ -18,9 +18,9 @@ dotnet publish src/TimeTracker.App -c Release -r <rid> --self-contained \
 
 Three layers; dependencies only point downward:
 
-- `src/TimeTracker.Core` – `TimeEntry`/`RunningSession` models, `IReportStore` + `JsonReportStore` (reports grouped by UTC date in `timetracker.json`), and `TrackingService` (start/stop/pause/resume, persisted to `running.json`; a session is never split at midnight).
+- `src/TimeTracker.Core` – `TimeEntry`/`RunningSession` models, `IReportStore` + `JsonReportStore` (reports grouped by UTC date in `timetracker.json`), and `TrackingService` (start/stop/pause/resume, persisted to `running.json`; a session is never split at midnight). `IdleMonitor` closes the session at the last input after the idle timeout (`AppSettings`, `settings.json`) and restarts it when input returns; it reads input through `IInputActivitySource`.
 - `src/TimeTracker.Api` – minimal-API endpoints (`ReportEndpoints`) and a Kestrel host (`ApiHost`) bound to `127.0.0.1:7777`. Depends only on `IReportStore`.
-- `src/TimeTracker.App` – Avalonia UI, tray icon, autostart, single-instance guard. `Program.Main` is the composition root: it creates one `JsonReportStore` and one `TrackingService`, hands them to the UI via static properties on `App` (`App.Store`, `App.Tracking`), and passes the same store to `ApiHost`. Reports added via the HTTP API reach the UI through the store's `ReportAdded` event.
+- `src/TimeTracker.App` – Avalonia UI, tray icon, autostart, single-instance guard, and the per-OS `IInputActivitySource` implementations in `Input/`. `Program.Main` is the composition root: it creates one `JsonReportStore` and one `TrackingService`, hands them to the UI via static properties on `App` (`App.Store`, `App.Tracking`), and passes the same store to `ApiHost`. Reports added via the HTTP API reach the UI through the store's `ReportAdded` event.
 - `tests/TimeTracker.Tests` – xUnit; `ApiTests` exercise the endpoints, `TrackingTests` the service.
 
 ## Conventions
@@ -29,6 +29,7 @@ Three layers; dependencies only point downward:
 - `TrackingService` takes a `TimeProvider` (and optional state path) so time-dependent logic is testable; don't use `DateTime.UtcNow` directly there.
 - `JsonReportStore` serializes access with a `SemaphoreSlim`, writes via temp file + move, and backs up corrupt JSON to `.bak`.
 - Data directory resolution: `--data <folder>` / `TIMETRACKER_DATA` → executable folder → `%APPDATA%\TimeTracker` (first writable wins).
+- One type per file, grouped into feature folders with matching namespaces (e.g. `TimeTracker.Core.Tracking`).
 - Nullable reference types and implicit usings are enabled in every project; Avalonia compiled bindings are on by default.
 
 ## Releases & packaging

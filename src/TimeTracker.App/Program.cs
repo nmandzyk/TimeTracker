@@ -1,6 +1,10 @@
 using Avalonia;
 using TimeTracker.Api;
-using TimeTracker.Core;
+using TimeTracker.App.Input;
+using TimeTracker.Core.Idle;
+using TimeTracker.Core.Reports;
+using TimeTracker.Core.Settings;
+using TimeTracker.Core.Tracking;
 
 namespace TimeTracker.App;
 
@@ -25,6 +29,8 @@ internal static class Program
         App.DataDirectory = dataDir;
         App.Store = store;
         App.Tracking = new TrackingService(store, Path.Combine(dataDir, "running.json"));
+        App.Settings = new AppSettings(Path.Combine(dataDir, "settings.json"));
+        App.IdleMonitor = new IdleMonitor(App.Tracking, InputActivitySource.Create(), App.Settings);
 
         var web = ApiHost.Build(store);
         try
