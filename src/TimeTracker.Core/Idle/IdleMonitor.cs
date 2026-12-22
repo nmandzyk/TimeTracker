@@ -7,13 +7,16 @@ namespace TimeTracker.Core.Idle;
 // when input returns. CheckAsync is expected to be called about once a second.
 public sealed class IdleMonitor
 {
+    private static readonly TimeSpan Tolerance = TimeSpan.FromMilliseconds(250);
+
     private readonly TrackingService _tracking;
     private readonly IInputActivitySource _input;
     private readonly AppSettings _settings;
     private readonly TimeProvider _time;
     private DateTime _lastActivityUtc;
-    private TimeSpan _idleTime;
-    private bool _checking;
+    private TimeSpan? _previousIdle;
+    private long _previousTimestamp;
+    private Task _check = Task.CompletedTask;
 
     public IdleMonitor(TrackingService tracking, IInputActivitySource input, AppSettings settings, TimeProvider? time = null)
     {
@@ -34,10 +37,15 @@ public sealed class IdleMonitor
 
     private bool IsActivelyTracking => _tracking.Current is { IsPaused: false };
 
-    public async Task CheckAsync()
+    // A call made while a check is in progress returns that check, so callers always wait for its outcome.
+    public Task CheckAsync()
     {
-        if (_checking) return;
-        _checking = true;
+        if (_check.IsCompleted) _check = RunCheckAsync();
+        return _check;
+    }
+
+    private async Task RunCheckAsync()
+    {
         try
         {
             await CheckCoreAsync();
@@ -46,24 +54,21 @@ public sealed class IdleMonitor
         {
             // The entry could not be saved; _lastActivityUtc is unchanged, so the next check retries.
         }
-        finally
-        {
-            _checking = false;
-        }
     }
 
     private async Task CheckCoreAsync()
     {
+        _tracking.RetrySaveState();
+
+        var readStarted = _time.GetTimestamp();
         var idle = await _input.GetIdleTimeAsync();
         var now = UtcNow;
         IsAvailable = idle is not null;
+        var hadInput = DetectInput(idle, readStarted);
 
         if (_tracking.IsIdle)
         {
-            if (idle is not { } current) return;
-            // Without input the idle time only grows. Comparing durations is immune to clock changes.
-            if (current < _idleTime) _tracking.ResumeFromIdle();
-            _idleTime = current;
+            if (hadInput) _tracking.ResumeFromIdle();
             return;
         }
 
@@ -77,13 +82,23 @@ public sealed class IdleMonitor
         var lastInput = now - idleTime;
         if (_lastActivityUtc > now) _lastActivityUtc = now;
 
-        // The computer slept between two checks and was woken by input.
-        var returned = lastInput - _lastActivityUtc >= timeout;
-        if (!returned && lastInput > _lastActivityUtc) _lastActivityUtc = lastInput;
+        // Input after a gap of at least the timeout: the computer slept between two checks.
+        var returned = hadInput && lastInput - _lastActivityUtc >= timeout;
+        if (hadInput && !returned && lastInput > _lastActivityUtc) _lastActivityUtc = lastInput;
         if (now - _lastActivityUtc < timeout) return;
 
         await _tracking.SuspendForIdleAsync(_lastActivityUtc);
-        _idleTime = idleTime;
         if (returned) _tracking.ResumeFromIdle();
+    }
+
+    // Without input, the idle time grows by the time elapsed since the previous check. Whether time asleep is
+    // included depends on the OS, for the idle time and the timestamps alike, so the wall clock cannot be used.
+    // The time spent reading is left out, so that a slow answer does not look like input.
+    private bool DetectInput(TimeSpan? idle, long readStarted)
+    {
+        var hadInput = idle < _previousIdle + _time.GetElapsedTime(_previousTimestamp, readStarted) - Tolerance;
+        _previousIdle = idle;
+        _previousTimestamp = _time.GetTimestamp();
+        return hadInput;
     }
 }

@@ -13,17 +13,18 @@ internal sealed class WaylandInputSource : IInputActivitySource
         NotificationId = 6, SetupSyncId = 7;
     private const uint IdleAfterMilliseconds = 1000;
 
-    private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private bool _started;
+    private TaskCompletionSource _ready = new();
+    private Task _listener = Task.CompletedTask;
     private volatile bool _connected;
     private long _idleSince = -1;
 
     public async ValueTask<TimeSpan?> GetIdleTimeAsync()
     {
-        if (!_started)
+        if (_listener.IsCompleted)
         {
-            _started = true;
-            _ = Task.Run(RunAsync);
+            _ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _idleSince, -1);
+            _listener = Task.Run(RunAsync);
             await Task.WhenAny(_ready.Task, Task.Delay(TimeSpan.FromSeconds(2)));
         }
 
@@ -47,7 +48,7 @@ internal sealed class WaylandInputSource : IInputActivitySource
         finally
         {
             _connected = false;
-            _ready.TrySetResult(false);
+            _ready.TrySetResult();
         }
     }
 
@@ -85,6 +86,7 @@ internal sealed class WaylandInputSource : IInputActivitySource
                 case (RegistrySyncId, 0):
                     if (seat is not { } s || notifier is not { } n) return;
                     // Version 2 can ignore idle inhibitors, so that video playback does not count as input.
+                    // Version 1 cannot, but is still far better than no idle detection.
                     var notifierVersion = Math.Min(n.Version, 2);
                     await SendAsync(stream, RegistryId, 0, Bind(s.Name, "wl_seat", 1, SeatId));
                     await SendAsync(stream, RegistryId, 0, Bind(n.Name, "ext_idle_notifier_v1", notifierVersion, NotifierId));
@@ -94,7 +96,7 @@ internal sealed class WaylandInputSource : IInputActivitySource
                     break;
                 case (SetupSyncId, 0):
                     _connected = true;
-                    _ready.TrySetResult(true);
+                    _ready.TrySetResult();
                     break;
                 case (NotificationId, 0): // idled
                     Interlocked.Exchange(ref _idleSince, Stopwatch.GetTimestamp());

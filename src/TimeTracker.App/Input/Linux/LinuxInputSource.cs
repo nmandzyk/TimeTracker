@@ -1,28 +1,37 @@
+using System.Diagnostics;
 using TimeTracker.Core.Idle;
 
 namespace TimeTracker.App.Input.Linux;
 
-// Picks the first backend that works in the current desktop session.
+// Uses the first backend that works in the current desktop session. Keeps probing while none does, because a
+// compositor may be slow to answer, e.g. when the app is started at login.
 internal sealed class LinuxInputSource : IInputActivitySource
 {
+    private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(10);
+
+    private readonly IInputActivitySource[] _candidates = Candidates().ToArray();
     private IInputActivitySource? _source;
-    private bool _probed;
+    private long? _lastProbe;
 
     public async ValueTask<TimeSpan?> GetIdleTimeAsync()
     {
-        if (!_probed)
+        if (_source is not null)
         {
-            foreach (var candidate in Candidates())
-            {
-                if (await candidate.GetIdleTimeAsync() is null) continue;
-                _source = candidate;
-                break;
-            }
-
-            _probed = true;
+            if (await _source.GetIdleTimeAsync() is { } idle) return idle;
+            _source = null;
         }
 
-        return _source is null ? null : await _source.GetIdleTimeAsync();
+        if (_lastProbe is { } last && Stopwatch.GetElapsedTime(last) < ProbeInterval) return null;
+        _lastProbe = Stopwatch.GetTimestamp();
+
+        foreach (var candidate in _candidates)
+        {
+            if (await candidate.GetIdleTimeAsync() is not { } idle) continue;
+            _source = candidate;
+            return idle;
+        }
+
+        return null;
     }
 
     private static IEnumerable<IInputActivitySource> Candidates()

@@ -8,18 +8,12 @@ internal sealed class X11InputSource : IInputActivitySource
 {
     private IntPtr _display;
     private UIntPtr _counter;
-    private bool _initialized;
 
     public ValueTask<TimeSpan?> GetIdleTimeAsync()
     {
         try
         {
-            if (!_initialized)
-            {
-                _initialized = true;
-                Initialize();
-            }
-
+            if (_counter == UIntPtr.Zero) Initialize();
             if (_counter == UIntPtr.Zero || XSyncQueryCounter(_display, _counter, out var value) == 0)
                 return new((TimeSpan?)null);
             return new(TimeSpan.FromMilliseconds(((long)value.High << 32) | value.Low));
@@ -32,7 +26,7 @@ internal sealed class X11InputSource : IInputActivitySource
 
     private void Initialize()
     {
-        _display = XOpenDisplay(null);
+        if (_display == IntPtr.Zero) _display = XOpenDisplay(null);
         if (_display == IntPtr.Zero) return;
         if (XSyncQueryExtension(_display, out _, out _) == 0 || XSyncInitialize(_display, out _, out _) == 0) return;
 

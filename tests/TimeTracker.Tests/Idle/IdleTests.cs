@@ -74,19 +74,73 @@ public sealed class IdleTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Sleep_counts_as_inactivity(bool wokenByInput)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Sleep_counts_as_inactivity(bool wokenByInput, bool monotonicClockIncludesSleep)
     {
         _tracking.Start("work");
         await RunAsync(30, active: true);
-        _time.Advance(TimeSpan.FromHours(8));
+        if (monotonicClockIncludesSleep) _time.Advance(TimeSpan.FromHours(8));
+        else _time.AdvanceWallClockOnly(TimeSpan.FromHours(8));
+        _time.Advance(TimeSpan.FromSeconds(1));
         if (wokenByInput) _input.Touch();
         await _monitor.CheckAsync();
 
         Assert.Equal(Nine.AddMinutes(30), Assert.Single(await EntriesAsync()).EndUtc);
         Assert.Equal(wokenByInput ? _time.GetUtcNow().UtcDateTime : null, _tracking.Current?.StartUtc);
         Assert.Equal(!wokenByInput, _tracking.IsIdle);
+    }
+
+    [Fact]
+    public async Task Input_between_delayed_checks_ends_idle()
+    {
+        _tracking.Start("work");
+        await RunAsync(15, active: false);
+        Assert.True(_tracking.IsIdle);
+
+        _time.Advance(TimeSpan.FromMinutes(10));
+        _input.Touch();
+        _time.Advance(TimeSpan.FromMinutes(20));
+        await _monitor.CheckAsync();
+
+        Assert.True(_tracking.IsRunning);
+    }
+
+    [Fact]
+    public async Task Check_during_a_running_check_waits_for_its_outcome()
+    {
+        _tracking.Start("work");
+        await RunAsync(10, active: true);
+        _time.Advance(TimeSpan.FromMinutes(20));
+        var gate = new TaskCompletionSource();
+        _input.Gate = gate.Task;
+
+        var timerCheck = _monitor.CheckAsync();
+        var stopCheck = _monitor.CheckAsync();
+        Assert.False(stopCheck.IsCompleted);
+        gate.SetResult();
+        await stopCheck;
+
+        Assert.True(_tracking.IsIdle);
+        await timerCheck;
+    }
+
+    [Fact]
+    public async Task Undeletable_state_file_is_removed_later_without_saving_twice()
+    {
+        _tracking.Start("work");
+        await RunAsync(10, active: true);
+        // Blocks deletion on Windows only; elsewhere the file is deleted right away.
+        using (File.Open(StatePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            await RunAsync(15, active: false);
+        Assert.True(_tracking.IsIdle);
+
+        await RunAsync(1, active: false);
+
+        Assert.False(File.Exists(StatePath));
+        Assert.Single(await EntriesAsync());
     }
 
     [Fact]

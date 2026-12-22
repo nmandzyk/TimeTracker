@@ -9,6 +9,7 @@ public sealed class TrackingService
     private readonly TimeProvider _time;
     private readonly string? _statePath;
     private readonly SemaphoreSlim _closing = new(1, 1);
+    private bool _stateSavePending;
 
     public TrackingService(IReportStore store, string? statePath = null, TimeProvider? time = null)
     {
@@ -129,7 +130,26 @@ public sealed class TrackingService
         }
     }
 
+    // A stale state file would bring back an already saved session after a restart.
+    public void RetrySaveState()
+    {
+        if (_stateSavePending) SaveState();
+    }
+
     private void SaveState()
+    {
+        try
+        {
+            WriteState();
+            _stateSavePending = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _stateSavePending = true;
+        }
+    }
+
+    private void WriteState()
     {
         if (_statePath is null) return;
         if (Current is null)

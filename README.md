@@ -103,6 +103,8 @@ Only one instance runs at a time; starting a second copy exits immediately and b
 | Linux, X11 | X server `IDLETIME` counter |
 | Linux, Wayland | `ext-idle-notify-v1` (KDE Plasma, Sway and others) or Mutter's `IdleMonitor` (GNOME) |
 
+Some Wayland compositors, such as KDE's KWin 5.27 and Sway 1.9, only offer version 1 of `ext-idle-notify-v1`. There, an app that keeps the screen awake (e.g. a video player) counts as activity.
+
 On other Wayland desktops the setting is disabled and marked "not supported here"; tracking then never stops for inactivity.
 
 ## Data files
