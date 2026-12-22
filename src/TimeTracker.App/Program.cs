@@ -36,15 +36,25 @@ internal static class Program
             File.WriteAllText(Path.Combine(dataDir, "error.log"), $"Could not start web server on port {ApiHost.Port}: {ex.Message}");
         }
 
+        var exitCode = 0;
         try
         {
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         finally
         {
             cts.Cancel();
-            web.StopAsync().GetAwaiter().GetResult();
+            try
+            {
+                using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                web.StopAsync(stopTimeout.Token).GetAwaiter().GetResult();
+            }
+            catch (Exception) { }
         }
+
+        // Non-background threads (e.g. the pipe listener or tray) must not keep the process alive after Quit.
+        Environment.Exit(exitCode);
+        return exitCode;
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
