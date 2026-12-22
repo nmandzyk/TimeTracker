@@ -18,7 +18,7 @@ dotnet publish src/TimeTracker.App -c Release -r <rid> --self-contained \
 
 Three layers; dependencies only point downward:
 
-- `src/TimeTracker.Core` – `TimeEntry`/`RunningSession` models, `IReportStore` + `JsonReportStore` (reports grouped by UTC date in `timetracker.json`), and `TrackingService` (start/stop/pause/resume, persisted to `running.json`, UTC-midnight rollover splitting).
+- `src/TimeTracker.Core` – `TimeEntry`/`RunningSession` models, `IReportStore` + `JsonReportStore` (reports grouped by UTC date in `timetracker.json`), and `TrackingService` (start/stop/pause/resume, persisted to `running.json`; a session is never split at midnight).
 - `src/TimeTracker.Api` – minimal-API endpoints (`ReportEndpoints`) and a Kestrel host (`ApiHost`) bound to `127.0.0.1:7777`. Depends only on `IReportStore`.
 - `src/TimeTracker.App` – Avalonia UI, tray icon, autostart, single-instance guard. `Program.Main` is the composition root: it creates one `JsonReportStore` and one `TrackingService`, hands them to the UI via static properties on `App` (`App.Store`, `App.Tracking`), and passes the same store to `ApiHost`. Reports added via the HTTP API reach the UI through the store's `ReportAdded` event.
 - `tests/TimeTracker.Tests` – xUnit; `ApiTests` exercise the endpoints, `TrackingTests` the service.

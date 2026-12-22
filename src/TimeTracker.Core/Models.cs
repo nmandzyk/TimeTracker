@@ -15,4 +15,8 @@ public record RunningSession(
         var active = (PausedAtUtc ?? nowUtc) - StartUtc - PausedTotal;
         return active < TimeSpan.Zero ? TimeSpan.Zero : active;
     }
+
+    // A session belongs entirely to the UTC day it started on, like the entry it will be saved as.
+    public TimeSpan ActiveElapsedOn(DateOnly utcDay, DateTime nowUtc) =>
+        DateOnly.FromDateTime(StartUtc) == utcDay ? ActiveElapsed(nowUtc) : TimeSpan.Zero;
 }

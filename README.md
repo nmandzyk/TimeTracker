@@ -90,7 +90,7 @@ Only one instance runs at a time; starting a second copy exits immediately and b
 - **Today panel** (bottom, collapsed by default): click to expand the list of today's entries (local times, duration, description).
 - **✕** hides the window to the tray; the app keeps running. Drag the window anywhere by its background; the position is remembered.
 - **Tray icon** (grey = idle, red = tracking): click to show/hide. Menu: *Show / Hide*, *Start / Stop*, *Open data folder*, **Start with system** (checkbox, launches the app at login), *Quit*.
-- **UTC midnight**: "Today" resets at 00:00 UTC. A session still running at that moment is saved under the previous day and a new one with the same description continues automatically.
+- **UTC midnight**: "Today" resets at 00:00 UTC. A session still running at that moment is not split: it is saved as one entry under the day it started, and does not count towards the new day.
 - A session left running survives restarts/crashes (`running.json`).
 
 ## Data files
@@ -175,7 +175,7 @@ Options: `-SkipTests`, `-NoGitHubRelease`, `-SkipPackageManagers`, `-Runtimes <r
 ## Project layout
 
 ```
-src/TimeTracker.Core   models, JSON store, tracking service (start/stop/pause, midnight split)
+src/TimeTracker.Core   models, JSON store, tracking service (start/stop/pause)
 src/TimeTracker.Api    minimal API endpoints + Kestrel host
 src/TimeTracker.App    Avalonia UI, tray, autostart
 tests/TimeTracker.Tests

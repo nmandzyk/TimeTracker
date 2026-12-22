@@ -58,7 +58,6 @@ public partial class MainWindow : Window
         };
         _timer.Tick += async (_, _) =>
         {
-            await _tracking.RolloverIfNeededAsync();
             if (DateOnly.FromDateTime(DateTime.UtcNow) != _listDay) await RefreshTodayAsync();
             RefreshElapsed();
         };
@@ -149,9 +148,10 @@ public partial class MainWindow : Window
 
     private void RefreshElapsed()
     {
-        var elapsed = _tracking.Current?.ActiveElapsed(DateTime.UtcNow) ?? TimeSpan.Zero;
+        var now = DateTime.UtcNow;
+        var elapsed = _tracking.Current?.ActiveElapsed(now) ?? TimeSpan.Zero;
         ElapsedText.Text = $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
-        var today = _savedToday + elapsed;
+        var today = _savedToday + (_tracking.Current?.ActiveElapsedOn(_listDay, now) ?? TimeSpan.Zero);
         TotalText.Text = $"Today {(int)today.TotalHours:00}:{today.Minutes:00}";
     }
 }

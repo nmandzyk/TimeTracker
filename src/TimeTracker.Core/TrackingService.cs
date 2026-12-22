@@ -33,7 +33,6 @@ public sealed class TrackingService
 
     public async Task<TimeEntry?> StopAsync()
     {
-        await RolloverIfNeededAsync();
         var session = Current;
         if (session is null) return null;
 
@@ -45,30 +44,6 @@ public sealed class TrackingService
         SaveState();
         StateChanged?.Invoke();
         return entry;
-    }
-
-    // Splits a session that crossed UTC midnight: the earlier part is stored under its own day,
-    // and a new session with the same description continues from midnight.
-    public async Task RolloverIfNeededAsync()
-    {
-        var now = _time.GetUtcNow().UtcDateTime;
-        var changed = false;
-
-        while (Current is { } s && s.StartUtc.Date < now.Date)
-        {
-            var boundary = s.StartUtc.Date.AddDays(1);
-            var active = (s.PausedAtUtc > boundary ? s with { PausedAtUtc = boundary } : s).ActiveElapsed(boundary);
-            if (active > TimeSpan.Zero)
-                await _store.AddAsync(s.StartUtc, s.StartUtc + active, s.Description);
-
-            Current = new RunningSession(boundary, s.Description, TimeSpan.Zero,
-                s.IsPaused ? boundary : null);
-            changed = true;
-        }
-
-        if (!changed) return;
-        SaveState();
-        StateChanged?.Invoke();
     }
 
     public void Pause()
