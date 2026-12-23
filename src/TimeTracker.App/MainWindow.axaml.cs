@@ -1,10 +1,15 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using TimeTracker.Core;
+using TimeTracker.Core.Idle;
+using TimeTracker.Core.Reports;
+using TimeTracker.Core.Settings;
+using TimeTracker.Core.Tracking;
 
 namespace TimeTracker.App;
 
@@ -16,6 +21,7 @@ public partial class MainWindow : Window
 
     private readonly TrackingService _tracking = null!;
     private readonly IReportStore _store = null!;
+    private readonly IdleMonitor _idleMonitor = null!;
     private TimeSpan _savedToday;
     private DateOnly _listDay;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -25,10 +31,12 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
-    public MainWindow(TrackingService tracking, IReportStore store) : this()
+    public MainWindow(TrackingService tracking, IReportStore store, AppSettings settings, IdleMonitor idleMonitor) : this()
     {
         _tracking = tracking;
         _store = store;
+        _idleMonitor = idleMonitor;
+        SetUpIdleTimeout(settings);
         store.ReportAdded += _ => Dispatcher.UIThread.Post(async () => await RefreshTodayAsync());
         TodayExpander.PropertyChanged += (_, e) =>
         {
@@ -47,8 +55,9 @@ public partial class MainWindow : Window
         };
         CloseButton.Click += (_, _) => Hide();
         ToggleButton.Click += async (_, _) => await ToggleAsync();
-        PauseButton.Click += (_, _) =>
+        PauseButton.Click += async (_, _) =>
         {
+            await _idleMonitor.CheckAsync();
             if (_tracking.Current?.IsPaused == true) _tracking.Resume();
             else _tracking.Pause();
         };
@@ -58,7 +67,8 @@ public partial class MainWindow : Window
         };
         _timer.Tick += async (_, _) =>
         {
-            await _tracking.RolloverIfNeededAsync();
+            await _idleMonitor.CheckAsync();
+            RefreshIdleAvailability();
             if (DateOnly.FromDateTime(DateTime.UtcNow) != _listDay) await RefreshTodayAsync();
             RefreshElapsed();
         };
@@ -86,19 +96,50 @@ public partial class MainWindow : Window
 
     public async Task ToggleAsync()
     {
-        if (_tracking.IsRunning)
-            await _tracking.StopAsync();
-        else
+        if (!_tracking.IsRunning && !_tracking.IsIdle)
+        {
             _tracking.Start(DescriptionBox.Text ?? "");
+            return;
+        }
+
+        // Right after waking from sleep, the time asleep has to be cut off before the session is closed.
+        if (_tracking.IsRunning) await _idleMonitor.CheckAsync();
+        await _tracking.StopAsync();
+    }
+
+    private void SetUpIdleTimeout(AppSettings settings)
+    {
+        IdleTimeoutBox.Minimum = 0;
+        IdleTimeoutBox.Maximum = AppSettings.MaxIdleTimeoutMinutes;
+        // NumericUpDown uses Convert for text to value and ConvertBack for value to text.
+        IdleTimeoutBox.TextConverter = new FuncValueConverter<string?, decimal?>(
+            text => text?.Trim() is not { } t ? null
+                : t.Equals("Off", StringComparison.OrdinalIgnoreCase) ? 0
+                : decimal.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null,
+            v => v == 0 ? "Off" : v?.ToString("0", CultureInfo.InvariantCulture));
+        IdleTimeoutBox.Value = settings.IdleTimeoutMinutes;
+        IdleTimeoutBox.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue is { } minutes) settings.IdleTimeoutMinutes = (int)minutes;
+        };
+        IdleTimeoutBox.LostFocus += (_, _) => IdleTimeoutBox.Value ??= settings.IdleTimeoutMinutes;
+    }
+
+    private void RefreshIdleAvailability()
+    {
+        var available = _idleMonitor.IsAvailable;
+        IdleTimeoutBox.IsEnabled = available;
+        IdleTimeoutLabel.Text = available ? "Idle timeout (min)" : "Idle timeout (not supported here)";
     }
 
     private void Refresh()
     {
         var running = _tracking.IsRunning;
-        ToggleButton.Content = running ? "■" : "▶";
-        ToggleButton.Background = running ? Red : Green;
-        ToolTip.SetTip(ToggleButton, running ? "Stop" : "Start");
-        DescriptionBox.IsReadOnly = running;
+        var active = running || _tracking.IsIdle;
+        ToggleButton.Content = active ? "■" : "▶";
+        ToggleButton.Background = active ? Red : Green;
+        ToolTip.SetTip(ToggleButton, active ? "Stop" : "Start");
+        DescriptionBox.IsReadOnly = active;
 
         var paused = _tracking.Current?.IsPaused == true;
         PauseButton.IsVisible = running;
@@ -106,14 +147,7 @@ public partial class MainWindow : Window
         PauseButton.Background = paused ? Green : Amber;
         ToolTip.SetTip(PauseButton, paused ? "Resume" : "Pause");
 
-        if (running)
-        {
-            DescriptionBox.Text = _tracking.Current!.Description;
-        }
-        else
-        {
-            DescriptionBox.Text = "";
-        }
+        DescriptionBox.Text = _tracking.Current?.Description ?? _tracking.IdleDescription ?? "";
 
         RefreshElapsed();
     }
@@ -149,9 +183,11 @@ public partial class MainWindow : Window
 
     private void RefreshElapsed()
     {
-        var elapsed = _tracking.Current?.ActiveElapsed(DateTime.UtcNow) ?? TimeSpan.Zero;
-        ElapsedText.Text = $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
-        var today = _savedToday + elapsed;
+        var now = DateTime.UtcNow;
+        var elapsed = _tracking.Current?.ActiveElapsed(now) ?? TimeSpan.Zero;
+        ElapsedText.Text = _tracking.IsIdle ? "Idle"
+            : $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        var today = _savedToday + (_tracking.Current?.ActiveElapsedOn(_listDay, now) ?? TimeSpan.Zero);
         TotalText.Text = $"Today {(int)today.TotalHours:00}:{today.Minutes:00}";
     }
 }

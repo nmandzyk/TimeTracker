@@ -2,11 +2,9 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using TimeTracker.Core;
+using TimeTracker.Core.Reports;
 
 namespace TimeTracker.Api;
-
-public record CreateReportRequest(DateTimeOffset? StartUtc, DateTimeOffset? EndUtc, string? Description);
 
 public static class ReportEndpoints
 {

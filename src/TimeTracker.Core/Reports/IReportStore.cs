@@ -1,4 +1,4 @@
-namespace TimeTracker.Core;
+namespace TimeTracker.Core.Reports;
 
 public interface IReportStore
 {
