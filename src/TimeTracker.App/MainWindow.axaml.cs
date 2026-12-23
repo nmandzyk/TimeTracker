@@ -66,6 +66,10 @@ public partial class MainWindow : Window
         {
             if (e.Key == Key.Enter) await ToggleAsync();
         };
+        DescriptionBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) RefreshCanToggle();
+        };
         _timer.Tick += async (_, _) =>
         {
             await _idleMonitor.CheckAsync();
@@ -94,6 +98,11 @@ public partial class MainWindow : Window
 
         Refresh();
     }
+
+    public event Action? CanToggleChanged;
+
+    // Stopping is always possible; starting needs a description.
+    public bool CanToggle => _tracking.IsRunning || _tracking.IsIdle || TrackingService.CanStartWith(DescriptionBox.Text);
 
     public void ShowAndActivate()
     {
@@ -168,8 +177,15 @@ public partial class MainWindow : Window
         ToolTip.SetTip(PauseButton, paused ? "Resume" : "Pause");
 
         DescriptionBox.Text = _tracking.Current?.Description ?? _tracking.IdleDescription ?? "";
+        RefreshCanToggle();
 
         RefreshElapsed();
+    }
+
+    private void RefreshCanToggle()
+    {
+        ToggleButton.IsEnabled = CanToggle;
+        CanToggleChanged?.Invoke();
     }
 
     private async Task RefreshTodayAsync()

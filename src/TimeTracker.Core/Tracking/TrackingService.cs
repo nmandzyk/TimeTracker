@@ -33,11 +33,12 @@ public sealed class TrackingService
 
     public bool IsIdle => IdleDescription is not null;
 
+    public static bool CanStartWith(string? description) => !string.IsNullOrWhiteSpace(description);
+
     public void Start(string description)
     {
-        if (IsRunning) return;
-        var text = string.IsNullOrWhiteSpace(description) ? "(no description)" : description.Trim();
-        Current = new RunningSession(_time.GetUtcNow().UtcDateTime, text);
+        if (IsRunning || !CanStartWith(description)) return;
+        Current = new RunningSession(_time.GetUtcNow().UtcDateTime, description.Trim());
         IdleDescription = null;
         SaveState();
         StateChanged?.Invoke();
