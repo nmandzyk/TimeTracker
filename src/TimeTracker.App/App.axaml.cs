@@ -51,6 +51,7 @@ public class App : Application
             _idleIcon = CreateIcon(Color.Parse("#D29922"));
             BuildTray(desktop);
             Tracking.StateChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateTray);
+            _window.CanToggleChanged += UpdateToggleItem;
             Tracking.WentIdle += () => Avalonia.Threading.Dispatcher.UIThread.Post(_window.ShowWithoutActivating);
             UpdateTray();
         }
@@ -112,7 +113,13 @@ public class App : Application
         _tray.ToolTipText = running ? $"Tracking: {Tracking.Current!.Description}"
             : Tracking.IsIdle ? $"Idle: {Tracking.IdleDescription}"
             : "Time Tracker";
-        _toggleItem!.Header = running || Tracking.IsIdle ? "Stop" : "Start";
+        UpdateToggleItem();
+    }
+
+    private void UpdateToggleItem()
+    {
+        _toggleItem!.Header = Tracking.IsRunning || Tracking.IsIdle ? "Stop" : "Start";
+        _toggleItem.IsEnabled = _window!.CanToggle;
     }
 
     private static WindowIcon CreateIcon(Color color)

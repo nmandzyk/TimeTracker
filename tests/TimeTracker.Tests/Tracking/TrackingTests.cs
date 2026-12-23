@@ -78,4 +78,19 @@ public class TrackingTests
 
         Directory.Delete(dir, true);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Start_without_description_is_ignored(string description)
+    {
+        var tracking = new TrackingService(new JsonReportStore(Path.Combine(Path.GetTempPath(), "tt-" + Guid.NewGuid(), "t.json")));
+        var changed = false;
+        tracking.StateChanged += () => changed = true;
+
+        tracking.Start(description);
+
+        Assert.False(tracking.IsRunning);
+        Assert.False(changed);
+    }
 }

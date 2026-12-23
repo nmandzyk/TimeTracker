@@ -35,39 +35,90 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <!-- The default theme colors hovered, pressed and disabled buttons inside the template. -->
+    <Style Selector="Button#CloseButton">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#B5564C" />
+          <GradientStop Offset="0.48" Color="#96281C" />
+          <GradientStop Offset="0.52" Color="#7A1008" />
+          <GradientStop Offset="1" Color="#9C2414" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button#CloseButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#F08A78" />
+          <GradientStop Offset="0.48" Color="#DC3A24" />
+          <GradientStop Offset="0.52" Color="#C41A08" />
+          <GradientStop Offset="1" Color="#EE4A2A" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button#CloseButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#7A3028" />
+          <GradientStop Offset="0.48" Color="#5E1209" />
+          <GradientStop Offset="0.52" Color="#480602" />
+          <GradientStop Offset="1" Color="#64140A" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button#ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{TemplateBinding Background}" />
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+    <Style Selector="Button#ToggleButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{TemplateBinding Background}" />
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="Button#ToggleButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3C3C3C" />
+      <Setter Property="Foreground" Value="#808080" />
+    </Style>
   </Window.Styles>
-  <Border x:Name="Root" BorderBrush="#3A96DD" BorderThickness="1" Background="#1E1E1E" Padding="10">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto">
-      <TextBox x:Name="DescriptionBox" Grid.Row="0" Grid.Column="0" Watermark="What are you working on?"
-               MaxLength="500" VerticalAlignment="Center" />
-      <Button x:Name="CloseButton" Grid.Row="0" Grid.Column="1" Content="✕" Margin="6,0,0,0"
-              Padding="8,4" Background="Transparent" ToolTip.Tip="Hide to tray" />
-      <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
-        <TextBlock x:Name="ElapsedText" Text="00:00:00" FontSize="28" FontFamily="Consolas,Menlo,monospace"
-                   VerticalAlignment="Center" />
-        <TextBlock x:Name="TotalText" Grid.Column="1" Text="Today 00:00" FontSize="13" Opacity="0.7"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-          <Button x:Name="PauseButton" Width="44" Height="44" CornerRadius="22" IsVisible="False"
+  <Border x:Name="Root" BorderBrush="#3A96DD" BorderThickness="1" Background="#1E1E1E">
+    <Grid>
+      <Grid Margin="10,26,10,10" RowDefinitions="Auto,Auto,Auto,Auto">
+        <TextBox x:Name="DescriptionBox" Grid.Row="0" Watermark="What are you working on?"
+                 MaxLength="500" VerticalAlignment="Center" Margin="-10,0" CornerRadius="0" />
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+          <TextBlock x:Name="ElapsedText" Text="00:00:00" FontSize="28" FontFamily="Consolas,Menlo,monospace"
+                     VerticalAlignment="Center" />
+          <TextBlock x:Name="TotalText" Grid.Column="1" Text="Today 00:00" FontSize="13" Opacity="0.7"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <Button x:Name="PauseButton" Width="44" Height="44" CornerRadius="22" IsVisible="False"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    Foreground="White" FontSize="18" Padding="0" />
+            <Button x:Name="ToggleButton" Width="44" Height="44" CornerRadius="22"
                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Foreground="White" FontSize="18" Padding="0" />
-          <Button x:Name="ToggleButton" Width="44" Height="44" CornerRadius="22"
-                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Foreground="White" FontSize="18" Padding="0" />
+                    Foreground="White" FontSize="18" Padding="0" />
+          </StackPanel>
+        </Grid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <TextBlock x:Name="IdleTimeoutLabel" Text="Idle timeout (min)" FontSize="13" Opacity="0.7"
+                     VerticalAlignment="Center" />
+          <NumericUpDown x:Name="IdleTimeoutBox" Width="84" Increment="1"
+                         ToolTip.Tip="Stop counting after this many minutes without mouse or keyboard input (0 = off)" />
         </StackPanel>
+        <Expander x:Name="TodayExpander" Grid.Row="3" Margin="0,8,0,0" IsExpanded="False"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Today">
+          <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="TodayList" />
+          </ScrollViewer>
+        </Expander>
       </Grid>
-      <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-        <TextBlock x:Name="IdleTimeoutLabel" Text="Idle timeout (min)" FontSize="13" Opacity="0.7"
-                   VerticalAlignment="Center" />
-        <NumericUpDown x:Name="IdleTimeoutBox" Width="84" Increment="1"
-                       ToolTip.Tip="Stop counting after this many minutes without mouse or keyboard input (0 = off)" />
-      </StackPanel>
-      <Expander x:Name="TodayExpander" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,8,0,0" IsExpanded="False"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Today">
-        <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
-          <ItemsControl x:Name="TodayList" />
-        </ScrollViewer>
-      </Expander>
+      <!-- Declared last to stay last in the tab order. -->
+      <Button x:Name="CloseButton" Width="44" Height="18" Margin="0,0,6,0" Padding="0"
+              HorizontalAlignment="Right" VerticalAlignment="Top"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              BorderThickness="0" CornerRadius="0,0,4,4" RenderTransform="none"
+              ToolTip.Tip="Hide to tray" AutomationProperties.Name="Hide to tray">
+        <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="White" StrokeThickness="2" />
+      </Button>
     </Grid>
   </Border>
 </Window>

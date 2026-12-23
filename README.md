@@ -85,11 +85,11 @@ Only one instance runs at a time; starting a second copy exits immediately and b
 
 ## Using the app
 
-- **Window**: type a description, press **▶** (or Enter) to start. The big counter shows the current session; the dimmed `Today hh:mm` shows the total tracked today.
+- **Window**: type a description, press **▶** (or Enter) to start. Without a description, **▶** and *Start* in the tray menu are disabled. The big counter shows the current session; the dimmed `Today hh:mm` shows the total tracked today.
 - **■ Stop** saves the entry. **⏸ Pause / ▶ Resume** (shown while tracking) excludes paused time: the saved entry starts at the original start and ends at start + active time.
 - **Today panel** (bottom, collapsed by default): click to expand the list of today's entries (local times, duration, description).
 - **Idle timeout** (minutes, default 15, 0–240, changed with the arrow buttons; 0 shows as `Off`): after this long without mouse or keyboard input anywhere on the system, the running entry is saved up to the last input and the counter shows `Idle`. When input returns, a new entry with the same description starts. Press **■** while idle to prevent that. Time asleep counts as inactivity; watching a video or a meeting without touching the mouse or keyboard does too.
-- **✕** hides the window to the tray; the app keeps running. Drag the window anywhere by its background; the position is remembered.
+- **✕** (red button in the top right corner) hides the window to the tray; the app keeps running. Drag the window anywhere by its background; the position is remembered.
 - **Tray icon** (grey = stopped, red = tracking, amber = idle): click to show/hide. Menu: *Show / Hide*, *Start / Stop*, *Open data folder*, **Start with system** (checkbox, launches the app at login), *Quit*.
 - **UTC midnight**: "Today" resets at 00:00 UTC. A session still running at that moment is not split: it is saved as one entry under the day it started, and does not count towards the new day.
 - A session left running survives restarts/crashes (`running.json`).

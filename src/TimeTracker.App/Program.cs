@@ -52,8 +52,7 @@ internal static class Program
             cts.Cancel();
             try
             {
-                using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                web.StopAsync(stopTimeout.Token).GetAwaiter().GetResult();
+                ApiHost.Stop(web, TimeSpan.FromSeconds(2));
             }
             catch (Exception) { }
         }
