@@ -9,8 +9,35 @@
         Topmost="True"
         WindowStartupLocation="Manual"
         Background="#1E1E1E">
+  <Window.Styles>
+    <!-- Up arrow above down arrow; the default theme places them side by side. -->
+    <Style Selector="NumericUpDown#IdleTimeoutBox /template/ ButtonSpinner">
+      <Setter Property="Template">
+        <ControlTemplate TargetType="ButtonSpinner">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                  ClipToBounds="True">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,*">
+              <ContentPresenter x:Name="PART_ContentPresenter" Grid.RowSpan="2" Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}" />
+              <RepeatButton x:Name="PART_IncreaseButton" Grid.Column="1" Grid.Row="0" Width="26" Padding="0" CornerRadius="0"
+                            BorderThickness="0" Background="Transparent" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Focusable="False">
+                <Path Data="M0,5 L4,0 L8,5 Z" Fill="{Binding $parent[RepeatButton].Foreground}" />
+              </RepeatButton>
+              <RepeatButton x:Name="PART_DecreaseButton" Grid.Column="1" Grid.Row="1" Width="26" Padding="0" CornerRadius="0"
+                            BorderThickness="0" Background="Transparent" VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Focusable="False">
+                <Path Data="M0,0 L4,5 L8,0 Z" Fill="{Binding $parent[RepeatButton].Foreground}" />
+              </RepeatButton>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+  </Window.Styles>
   <Border x:Name="Root" BorderBrush="#3A96DD" BorderThickness="1" Background="#1E1E1E" Padding="10">
-    <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto">
       <TextBox x:Name="DescriptionBox" Grid.Row="0" Grid.Column="0" Watermark="What are you working on?"
                MaxLength="500" VerticalAlignment="Center" />
       <Button x:Name="CloseButton" Grid.Row="0" Grid.Column="1" Content="✕" Margin="6,0,0,0"
@@ -29,7 +56,13 @@
                   Foreground="White" FontSize="18" Padding="0" />
         </StackPanel>
       </Grid>
-      <Expander x:Name="TodayExpander" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" IsExpanded="False"
+      <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+        <TextBlock x:Name="IdleTimeoutLabel" Text="Idle timeout (min)" FontSize="13" Opacity="0.7"
+                   VerticalAlignment="Center" />
+        <NumericUpDown x:Name="IdleTimeoutBox" Width="84" Increment="1"
+                       ToolTip.Tip="Stop counting after this many minutes without mouse or keyboard input (0 = off)" />
+      </StackPanel>
+      <Expander x:Name="TodayExpander" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,8,0,0" IsExpanded="False"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Today">
         <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
           <ItemsControl x:Name="TodayList" />

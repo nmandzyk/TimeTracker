@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using TimeTracker.Core;
+using TimeTracker.Core.Reports;
 
 namespace TimeTracker.Api;
 

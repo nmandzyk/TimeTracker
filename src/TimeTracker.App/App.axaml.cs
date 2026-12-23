@@ -6,7 +6,10 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using System.Diagnostics;
 using System.Text.Json;
-using TimeTracker.Core;
+using TimeTracker.Core.Idle;
+using TimeTracker.Core.Reports;
+using TimeTracker.Core.Settings;
+using TimeTracker.Core.Tracking;
 
 namespace TimeTracker.App;
 
@@ -18,12 +21,16 @@ public class App : Application
 
     public static IReportStore Store { get; set; } = null!;
 
+    public static AppSettings Settings { get; set; } = null!;
+
+    public static IdleMonitor IdleMonitor { get; set; } = null!;
+
     public static string DataDirectory { get; set; } = "";
 
     private MainWindow? _window;
     private TrayIcon? _tray;
     private NativeMenuItem? _toggleItem;
-    private WindowIcon? _idleIcon, _runningIcon;
+    private WindowIcon? _stoppedIcon, _runningIcon, _idleIcon;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -33,16 +40,18 @@ public class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            _window = new MainWindow(Tracking, Store);
+            _window = new MainWindow(Tracking, Store, Settings, IdleMonitor);
             RestorePosition(_window);
             _window.PositionChanged += (_, _) => SavePosition(_window);
             _window.ShowAndActivate();
             SingleInstance.ActivateRequested = () => _window.ShowAndActivate();
 
-            _idleIcon = CreateIcon(Color.Parse("#8A8A8A"));
+            _stoppedIcon = CreateIcon(Color.Parse("#8A8A8A"));
             _runningIcon = CreateIcon(Color.Parse("#E5484D"));
+            _idleIcon = CreateIcon(Color.Parse("#D29922"));
             BuildTray(desktop);
             Tracking.StateChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateTray);
+            Tracking.WentIdle += () => Avalonia.Threading.Dispatcher.UIThread.Post(_window.ShowWithoutActivating);
             UpdateTray();
         }
 
@@ -99,9 +108,11 @@ public class App : Application
     private void UpdateTray()
     {
         var running = Tracking.IsRunning;
-        _tray!.Icon = running ? _runningIcon : _idleIcon;
-        _tray.ToolTipText = running ? $"Tracking: {Tracking.Current!.Description}" : "Time Tracker";
-        _toggleItem!.Header = running ? "Stop" : "Start";
+        _tray!.Icon = running ? _runningIcon : Tracking.IsIdle ? _idleIcon : _stoppedIcon;
+        _tray.ToolTipText = running ? $"Tracking: {Tracking.Current!.Description}"
+            : Tracking.IsIdle ? $"Idle: {Tracking.IdleDescription}"
+            : "Time Tracker";
+        _toggleItem!.Header = running || Tracking.IsIdle ? "Stop" : "Start";
     }
 
     private static WindowIcon CreateIcon(Color color)

@@ -7,27 +7,57 @@ A small, portable, always-on-top time tracker. Enter what you are working on, pr
 - Tray-only: no taskbar/Dock button, borderless thin-border window, draggable, always on top
 - All data is stored in **UTC**; the UI shows **local time**
 
-## Download / build output
+## Installation
 
-Release builds are in `publish\<runtime>\` and zipped in `publish\dist\`:
+Pick the option for your platform. All builds are self-contained: no .NET runtime is needed. Files are on the [releases page](https://github.com/nmandzyk/TimeTracker/releases/latest) (`TimeTracker-<version>-<rid>.zip`).
 
-| Platform | Folder | File |
-|---|---|---|
-| Windows x64 | `publish\win-x64` | `TimeTracker.exe` |
-| Linux x64 | `publish\linux-x64` | `TimeTracker` |
-| macOS Apple Silicon | `publish\osx-arm64` | `TimeTracker` |
-| macOS Intel | `publish\osx-x64` | `TimeTracker` |
+### Windows (x64)
 
-## Installing with a package manager
+**Scoop**
+```powershell
+scoop bucket add nmandzyk https://github.com/nmandzyk/scoop-bucket
+scoop install timetracker
+```
+Adds `TimeTracker` to your PATH and a Start menu shortcut. Update with `scoop update timetracker`.
 
-| Platform | Command |
-|---|---|
-| Windows (Scoop) | `scoop bucket add nmandzyk https://github.com/nmandzyk/scoop-bucket` then `scoop install timetracker` |
-| macOS / Linux (Homebrew) | `brew install nmandzyk/tap/timetracker` |
-| Debian / Ubuntu | download `timetracker_<version>_amd64.deb` from the [releases](https://github.com/nmandzyk/TimeTracker/releases) page, then `sudo dpkg -i <file>.deb` |
-| Fedora / RHEL | download the `.rpm` from the releases page, then `sudo rpm -i <file>.rpm` |
+**Manual:** download `TimeTracker-<version>-win-x64.zip`, extract it anywhere and run `TimeTracker.exe`.
 
-Homebrew on Linux only has an x64 build. The `.deb`/`.rpm` packages install the binary as `/usr/bin/TimeTracker`.
+### macOS (Apple Silicon and Intel)
+
+**Homebrew**
+```bash
+brew install nmandzyk/tap/timetracker
+TimeTracker
+```
+Update with `brew upgrade timetracker`.
+
+**Manual:** download `TimeTracker-<version>-osx-arm64.zip` (Apple Silicon) or `osx-x64.zip` (Intel), then:
+```bash
+unzip TimeTracker-<version>-osx-arm64.zip
+chmod +x TimeTracker
+xattr -d com.apple.quarantine TimeTracker
+```
+
+### Linux (x64)
+
+**Debian / Ubuntu**
+```bash
+sudo dpkg -i timetracker_<version>_amd64.deb
+```
+
+**Fedora / RHEL**
+```bash
+sudo rpm -i timetracker-<version>-1.x86_64.rpm
+```
+
+**Homebrew**
+```bash
+brew install nmandzyk/tap/timetracker
+```
+
+**Manual:** download `TimeTracker-<version>-linux-x64.zip`, then `unzip` it and run `chmod +x TimeTracker`.
+
+The `.deb`/`.rpm` packages and Homebrew put `TimeTracker` on your PATH (`/usr/bin/TimeTracker` for the packages). The `.deb`/`.rpm` files are on the releases page. See [Starting the app](#starting-the-app) for first-run notes per platform (SmartScreen, tray support, Gatekeeper).
 
 ## Starting the app
 
@@ -58,10 +88,26 @@ Only one instance runs at a time; starting a second copy exits immediately and b
 - **Window**: type a description, press **▶** (or Enter) to start. The big counter shows the current session; the dimmed `Today hh:mm` shows the total tracked today.
 - **■ Stop** saves the entry. **⏸ Pause / ▶ Resume** (shown while tracking) excludes paused time: the saved entry starts at the original start and ends at start + active time.
 - **Today panel** (bottom, collapsed by default): click to expand the list of today's entries (local times, duration, description).
+- **Idle timeout** (minutes, default 15, 0–240, changed with the arrow buttons; 0 shows as `Off`): after this long without mouse or keyboard input anywhere on the system, the running entry is saved up to the last input and the counter shows `Idle`. When input returns, a new entry with the same description starts. Press **■** while idle to prevent that. Time asleep counts as inactivity; watching a video or a meeting without touching the mouse or keyboard does too.
 - **✕** hides the window to the tray; the app keeps running. Drag the window anywhere by its background; the position is remembered.
-- **Tray icon** (grey = idle, red = tracking): click to show/hide. Menu: *Show / Hide*, *Start / Stop*, *Open data folder*, **Start with system** (checkbox, launches the app at login), *Quit*.
-- **UTC midnight**: "Today" resets at 00:00 UTC. A session still running at that moment is saved under the previous day and a new one with the same description continues automatically.
+- **Tray icon** (grey = stopped, red = tracking, amber = idle): click to show/hide. Menu: *Show / Hide*, *Start / Stop*, *Open data folder*, **Start with system** (checkbox, launches the app at login), *Quit*.
+- **UTC midnight**: "Today" resets at 00:00 UTC. A session still running at that moment is not split: it is saved as one entry under the day it started, and does not count towards the new day.
 - A session left running survives restarts/crashes (`running.json`).
+
+When the idle timeout is reached while the window is hidden in the tray, the window reappears at its last position without taking the keyboard focus, and stays open until you hide it. Some window managers focus it anyway; on Sway, add `no_focus [title="^Time Tracker$"]` to the config to prevent that.
+
+### Idle timeout support
+
+| System | Source of the idle time |
+|---|---|
+| Windows | `GetLastInputInfo` |
+| macOS | `CGEventSourceSecondsSinceLastEventType` |
+| Linux, X11 | X server `IDLETIME` counter |
+| Linux, Wayland | `ext-idle-notify-v1` (KDE Plasma, Sway and others) or Mutter's `IdleMonitor` (GNOME) |
+
+Some Wayland compositors, such as KDE's KWin 5.27 and Sway 1.9, only offer version 1 of `ext-idle-notify-v1`. There, an app that keeps the screen awake (e.g. a video player) counts as activity.
+
+On other Wayland desktops the setting is disabled and marked "not supported here"; tracking then never stops for inactivity.
 
 ## Data files
 
@@ -71,6 +117,7 @@ Stored next to the executable (falls back to `%APPDATA%\TimeTracker` / `~/.confi
 |---|---|
 | `timetracker.json` | Reports grouped by UTC date |
 | `running.json` | Currently running session (only while tracking) |
+| `settings.json` | Settings (idle timeout) |
 | `window.json` | Last window position |
 | `error.log` | Written if the API port could not be opened |
 
@@ -145,8 +192,8 @@ Options: `-SkipTests`, `-NoGitHubRelease`, `-SkipPackageManagers`, `-Runtimes <r
 ## Project layout
 
 ```
-src/TimeTracker.Core   models, JSON store, tracking service (start/stop/pause, midnight split)
+src/TimeTracker.Core   models, JSON store, tracking service (start/stop/pause), idle monitor, settings
 src/TimeTracker.Api    minimal API endpoints + Kestrel host
-src/TimeTracker.App    Avalonia UI, tray, autostart
+src/TimeTracker.App    Avalonia UI, tray, autostart, per-OS input detection (Input/)
 tests/TimeTracker.Tests
 ```

@@ -1,26 +1,36 @@
-using TimeTracker.Core;
+using TimeTracker.Core.Reports;
+using TimeTracker.Core.Tracking;
+using TimeTracker.Tests.Fakes;
 
-namespace TimeTracker.Tests;
+namespace TimeTracker.Tests.Tracking;
 
 public class TrackingTests
 {
     [Fact]
-    public async Task Crossing_utc_midnight_splits_session_and_continues()
+    public async Task Session_crossing_utc_midnight_is_saved_as_one_entry_under_start_date()
     {
-        var time = new FakeTime(new DateTimeOffset(2026, 11, 12, 23, 30, 0, TimeSpan.Zero));
+        var time = new FakeTime(new DateTimeOffset(2026, 11, 12, 23, 0, 0, TimeSpan.Zero));
         var dir = Path.Combine(Path.GetTempPath(), "tt-" + Guid.NewGuid());
         var store = new JsonReportStore(Path.Combine(dir, "t.json"));
         var tracking = new TrackingService(store, Path.Combine(dir, "r.json"), time);
 
         tracking.Start("work");
-        time.Advance(TimeSpan.FromMinutes(45));
-        await tracking.RolloverIfNeededAsync();
+        time.Advance(TimeSpan.FromMinutes(30));
+        tracking.Pause();
+        time.Advance(TimeSpan.FromHours(1));
 
-        var yesterday = Assert.Single(await store.GetByDateAsync(new DateOnly(2026, 11, 12)));
-        Assert.Equal(new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), yesterday.EndUtc);
-        Assert.True(tracking.IsRunning);
-        Assert.Equal("work", tracking.Current!.Description);
-        Assert.Equal(new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), tracking.Current.StartUtc);
+        // restored after midnight, while paused
+        tracking = new TrackingService(store, Path.Combine(dir, "r.json"), time);
+        tracking.Resume();
+        time.Advance(TimeSpan.FromMinutes(30));
+        var now = time.GetUtcNow().UtcDateTime;
+        Assert.Equal(TimeSpan.FromHours(1), tracking.Current!.ActiveElapsed(now));
+        Assert.Equal(TimeSpan.Zero, tracking.Current.ActiveElapsedOn(new DateOnly(2026, 11, 13), now));
+        await tracking.StopAsync();
+
+        var entry = Assert.Single(await store.GetByDateAsync(new DateOnly(2026, 11, 12)));
+        Assert.Equal(new DateTime(2026, 11, 12, 23, 0, 0, DateTimeKind.Utc), entry.StartUtc);
+        Assert.Equal(TimeSpan.FromHours(1), entry.EndUtc - entry.StartUtc);
         Assert.Empty(await store.GetByDateAsync(new DateOnly(2026, 11, 13)));
         Directory.Delete(dir, true);
     }
@@ -44,13 +54,6 @@ public class TrackingTests
         Assert.Equal(new DateTime(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc), entry!.StartUtc);
         Assert.Equal(TimeSpan.FromMinutes(45), entry.EndUtc - entry.StartUtc);
         Directory.Delete(dir, true);
-    }
-
-    private sealed class FakeTime(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public void Advance(TimeSpan by) => _now += by;
-        public override DateTimeOffset GetUtcNow() => _now;
     }
 
     [Fact]

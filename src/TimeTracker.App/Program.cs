@@ -1,6 +1,10 @@
 using Avalonia;
 using TimeTracker.Api;
-using TimeTracker.Core;
+using TimeTracker.App.Input;
+using TimeTracker.Core.Idle;
+using TimeTracker.Core.Reports;
+using TimeTracker.Core.Settings;
+using TimeTracker.Core.Tracking;
 
 namespace TimeTracker.App;
 
@@ -25,6 +29,8 @@ internal static class Program
         App.DataDirectory = dataDir;
         App.Store = store;
         App.Tracking = new TrackingService(store, Path.Combine(dataDir, "running.json"));
+        App.Settings = new AppSettings(Path.Combine(dataDir, "settings.json"));
+        App.IdleMonitor = new IdleMonitor(App.Tracking, InputActivitySource.Create(), App.Settings);
 
         var web = ApiHost.Build(store);
         try
@@ -36,15 +42,25 @@ internal static class Program
             File.WriteAllText(Path.Combine(dataDir, "error.log"), $"Could not start web server on port {ApiHost.Port}: {ex.Message}");
         }
 
+        var exitCode = 0;
         try
         {
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         finally
         {
             cts.Cancel();
-            web.StopAsync().GetAwaiter().GetResult();
+            try
+            {
+                using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                web.StopAsync(stopTimeout.Token).GetAwaiter().GetResult();
+            }
+            catch (Exception) { }
         }
+
+        // Non-background threads (e.g. the pipe listener or tray) must not keep the process alive after Quit.
+        Environment.Exit(exitCode);
+        return exitCode;
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

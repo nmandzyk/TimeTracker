@@ -1,6 +1,4 @@
-namespace TimeTracker.Core;
-
-public record TimeEntry(Guid Id, DateTime StartUtc, DateTime EndUtc, string Description);
+namespace TimeTracker.Core.Tracking;
 
 public record RunningSession(
     DateTime StartUtc,
@@ -15,4 +13,8 @@ public record RunningSession(
         var active = (PausedAtUtc ?? nowUtc) - StartUtc - PausedTotal;
         return active < TimeSpan.Zero ? TimeSpan.Zero : active;
     }
+
+    // A session belongs entirely to the UTC day it started on, like the entry it will be saved as.
+    public TimeSpan ActiveElapsedOn(DateOnly utcDay, DateTime nowUtc) =>
+        DateOnly.FromDateTime(StartUtc) == utcDay ? ActiveElapsed(nowUtc) : TimeSpan.Zero;
 }
