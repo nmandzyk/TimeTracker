@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly IdleMonitor _idleMonitor = null!;
     private TimeSpan _savedToday;
     private DateOnly _listDay;
+    private bool _justShownWithoutActivating;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public MainWindow()
@@ -84,14 +85,33 @@ public partial class MainWindow : Window
             }
         };
 
+        // Some window managers (e.g. Sway) activate the window even when asked not to. Avalonia then focuses the last
+        // used control right after this event, and Space or Enter would press it.
+        Activated += (_, _) =>
+        {
+            if (_justShownWithoutActivating) Dispatcher.UIThread.Post(() => FocusManager?.ClearFocus(), DispatcherPriority.Send);
+        };
+
         Refresh();
     }
 
     public void ShowAndActivate()
     {
+        ShowActivated = true;
         Show();
         Topmost = true;
         Activate();
+    }
+
+    // Leaves the keyboard focus where it is, so that keys pressed on return do not land in this window.
+    public void ShowWithoutActivating()
+    {
+        if (IsVisible) return;
+        ShowActivated = false;
+        // Limited in time, so that a later click into the window keeps its focus.
+        _justShownWithoutActivating = true;
+        DispatcherTimer.RunOnce(() => _justShownWithoutActivating = false, TimeSpan.FromSeconds(1));
+        Show();
     }
 
     public async Task ToggleAsync()

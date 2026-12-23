@@ -86,11 +86,36 @@ public sealed class IdleTests : IDisposable
         else _time.AdvanceWallClockOnly(TimeSpan.FromHours(8));
         _time.Advance(TimeSpan.FromSeconds(1));
         if (wokenByInput) _input.Touch();
+        var wentIdle = 0;
+        _tracking.WentIdle += () => wentIdle++;
         await _monitor.CheckAsync();
 
         Assert.Equal(Nine.AddMinutes(30), Assert.Single(await EntriesAsync()).EndUtc);
         Assert.Equal(wokenByInput ? _time.GetUtcNow().UtcDateTime : null, _tracking.Current?.StartUtc);
         Assert.Equal(!wokenByInput, _tracking.IsIdle);
+        Assert.Equal(1, wentIdle);
+    }
+
+    [Fact]
+    public async Task WentIdle_is_raised_once_per_timeout_and_not_for_manual_actions()
+    {
+        var wentIdle = 0;
+        _tracking.WentIdle += () => wentIdle++;
+
+        _tracking.Start("work");
+        _tracking.Pause();
+        await RunAsync(20, active: false);
+        _tracking.Resume();
+        await _tracking.StopAsync();
+        Assert.Equal(0, wentIdle);
+
+        _tracking.Start("work");
+        await RunAsync(40, active: false);
+        Assert.Equal(1, wentIdle);
+
+        await RunAsync(1, active: true);
+        await RunAsync(15, active: false);
+        Assert.Equal(2, wentIdle);
     }
 
     [Fact]

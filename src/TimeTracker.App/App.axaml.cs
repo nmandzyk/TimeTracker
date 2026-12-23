@@ -51,6 +51,7 @@ public class App : Application
             _idleIcon = CreateIcon(Color.Parse("#D29922"));
             BuildTray(desktop);
             Tracking.StateChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateTray);
+            Tracking.WentIdle += () => Avalonia.Threading.Dispatcher.UIThread.Post(_window.ShowWithoutActivating);
             UpdateTray();
         }
 

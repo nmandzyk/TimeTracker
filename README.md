@@ -94,6 +94,8 @@ Only one instance runs at a time; starting a second copy exits immediately and b
 - **UTC midnight**: "Today" resets at 00:00 UTC. A session still running at that moment is not split: it is saved as one entry under the day it started, and does not count towards the new day.
 - A session left running survives restarts/crashes (`running.json`).
 
+When the idle timeout is reached while the window is hidden in the tray, the window reappears at its last position without taking the keyboard focus, and stays open until you hide it. Some window managers focus it anyway; on Sway, add `no_focus [title="^Time Tracker$"]` to the config to prevent that.
+
 ### Idle timeout support
 
 | System | Source of the idle time |

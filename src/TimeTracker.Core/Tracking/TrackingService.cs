@@ -21,6 +21,9 @@ public sealed class TrackingService
 
     public event Action? StateChanged;
 
+    // Raised once each time a session is closed for inactivity, after StateChanged.
+    public event Action? WentIdle;
+
     public RunningSession? Current { get; private set; }
 
     public bool IsRunning => Current is not null;
@@ -85,6 +88,7 @@ public sealed class TrackingService
             IdleDescription = session.Description;
             SaveState();
             StateChanged?.Invoke();
+            WentIdle?.Invoke();
         }
         finally
         {
